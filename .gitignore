@@ -1,0 +1,26 @@
+# Byte-compiled / cache / virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+env/
+
+# Jupyter & editor artifacts
+.ipynb_checkpoints/
+.vscode/
+.idea/
+.DS_Store
+
+# Local datasets & generated outputs (excluded from version control)
+data/
+outputs/
+*.csv
+*.tsv
+*.xlsx
+*.xls
+*.txt
+!requirements.txt
