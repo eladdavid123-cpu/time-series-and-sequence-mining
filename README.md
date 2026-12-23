@@ -12,8 +12,8 @@ Python implementations covering sequential pattern mining, statistical ARIMA for
 └── src/
     ├── __init__.py
     ├── sequential_pattern_mining.py
-    ├── Arima_forecasting (1).py
-    └── Temportal_data_classifaction.py
+    ├── arima_forecasting.py
+    └── temporal_data_classification.py
 ```
 
 ## Modules Overview
@@ -24,13 +24,13 @@ Implements sequence matching utilities and an SPMF runner for discovering freque
 * **Support Calculations:** `horizontal_support` (per-sequence occurrence counts) and `vertical_support` (sequence-level support counts).
 * **SPMF Execution:** `run_spmf_pattern_mining` wraps `spmf.Spmf` (defaulting to `SPADE` and a configurable `min_support`) and returns results as a `pandas.DataFrame`.
 
-### 2. ARIMA Time Series Forecasting (`src/Arima_forecasting (1).py`)
+### 2. ARIMA Time Series Forecasting (`src/arima_forecasting.py`)
 Implements stationarity diagnostics, candidate model selection, and holdout forecasting on univariate series loaded from Excel:
 * **Train/Test Split & Stationarity:** `load_series` splits the final `horizon` observations as a holdout set; `adf_summary` runs the Augmented Dickey-Fuller test on training and differenced series.
 * **Diagnostics & Model Selection:** Plots ACF and PACF on the first difference and compares candidate `ARIMA(p, d, q)` specifications via AIC and BIC.
 * **Forecasting:** Computes both a multi-step static forecast and a rolling one-step-ahead forecast on the holdout window, reporting rolling Mean Absolute Error (MAE).
 
-### 3. Temporal Data Classification (`src/Temportal_data_classifaction.py`)
+### 3. Temporal Data Classification (`src/temporal_data_classification.py`)
 Combines discretization for sequential mining with two time-series classification pipelines (`SAXVSM` and `ShapeletModel`):
 * **Discretization & SPMF Export:** `prepare_discretized_spmf_inputs` and `write_spmf_sequences` discretize `eventA`, `eventB`, and `eventC` into Equal Width (`pd.cut`) and Equal Frequency (`pd.qcut`) bins (3 and 5 bins) and format `(Sid, Eid)` sequences with `-1` and `-2` delimiters.
 * **UCR Dataset Loading & Imputation:** `load_and_clean_ucr_split` loads tab-separated train/test splits and imputes any missing values using training column means.
