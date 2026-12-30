@@ -7,4 +7,6 @@ statsmodels>=0.14.0
 openpyxl>=3.1.0
 spmf>=0.3.0
 pyts>=0.13.0
-tslearn>=0.6.3
+tslearn>=0.7.0
+keras>=3.0.0
+torch>=2.0.0
