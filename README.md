@@ -2,6 +2,34 @@
 
 Python implementations covering sequential pattern mining, statistical ARIMA forecasting, and temporal data classification (SAX-VSM and shapelet-based models). Raw datasets and local outputs are excluded from version control so code can be reviewed cleanly without external data files.
 
+## Results
+
+### Forecasting monthly homicides in the US
+
+The model was trained on 1999-2019 and tested on the 12 months of 2020. The series became stationary after one difference (ADF p-value fell from 0.21 to below 0.001), and `ARIMA(2,1,1)` had the lowest AIC of the candidates.
+
+![Actual homicides in 2020 against the static and rolling forecasts](images/arima_forecast.png)
+
+| Forecast | RMSE | MAE |
+|---|---|---|
+| Static, 12 months ahead | 550.9 | 480.2 |
+| Rolling, one month ahead | **317.7** | **275.1** |
+
+Refitting the model every month lowered the RMSE by 42%. Both forecasts stay below the sharp rise of 2020, which the training years did not contain.
+
+### Sequential patterns after discretization
+
+Number of patterns that SPADE found in 100 sequences, by discretization method and minimum support:
+
+| Discretization | 90% | 70% | 40% | 20% |
+|---|---|---|---|---|
+| Equal width, 3 bins | 16 | 73 | 491 | 2,796 |
+| Equal width, 5 bins | 3 | 9 | 75 | 497 |
+| Equal frequency, 3 bins | 2 | 9 | 113 | 1,024 |
+| Equal frequency, 5 bins | 0 | 6 | 15 | 256 |
+
+Equal width finds more patterns because most values fall in the middle bins, so the same symbols repeat. More bins split the values further and leave fewer frequent patterns.
+
 ## Repository Structure
 
 ```text
@@ -31,11 +59,11 @@ Implements stationarity diagnostics, candidate model selection, and holdout fore
 * **Forecasting:** Computes both a multi-step static forecast and a rolling one-step-ahead forecast on the holdout window, reporting rolling Mean Absolute Error (MAE).
 
 ### 3. Temporal Data Classification (`src/temporal_data_classification.py`)
-Combines discretization for sequential mining with two time-series classification pipelines (`SAXVSM` and `ShapeletModel`):
+Combines discretization for sequential mining with two time-series classification pipelines (`SAXVSM` and `LearningShapelets`):
 * **Discretization & SPMF Export:** `prepare_discretized_spmf_inputs` and `write_spmf_sequences` discretize `eventA`, `eventB`, and `eventC` into Equal Width (`pd.cut`) and Equal Frequency (`pd.qcut`) bins (3 and 5 bins) and format `(Sid, Eid)` sequences with `-1` and `-2` delimiters.
 * **UCR Dataset Loading & Imputation:** `load_and_clean_ucr_split` loads tab-separated train/test splits and imputes any missing values using training column means.
 * **SAX-VSM Experiments:** `run_saxvsm_experiments` evaluates `SAXVSM` across `strategy`, `n_bins`, `word_size`, and `window_size`, plots mean accuracy trends and parameter interactions, visualizes top class TF-IDF weights (`plot_top_tfidf_by_class`), and plots test-record cosine similarities against class TF-IDF vectors (`plot_test_cosine_similarity`).
-* **Shapelet Classification & Alignment:** `run_shapelet_experiments` compares raw vs. mean-variance normalized series across shapelet lengths and counts using `tslearn.shapelets.ShapeletModel`, plots learned shapelets (`plot_learned_shapelets`), and aligns a test series to its closest shapelet match (`plot_shapelet_alignment`).
+* **Shapelet Classification & Alignment:** `run_shapelet_experiments` compares raw vs. mean-variance normalized series across shapelet lengths and counts using `tslearn.shapelets.LearningShapelets`, plots learned shapelets (`plot_learned_shapelets`), and aligns a test series to its closest shapelet match (`plot_shapelet_alignment`).
 
 ## Setup
 
