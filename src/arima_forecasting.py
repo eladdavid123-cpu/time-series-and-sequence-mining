@@ -50,7 +50,10 @@ def main(excel_path: str, order: tuple[int, int, int] = (2, 1, 1)):
         history.append(test.iloc[i])
 
     rolling_series = pd.Series(rolling_fc, index=test.index)
-    print("Rolling MAE:", (test - rolling_series).abs().mean())
+    for name, forecast in [("Static", static_fc), ("Rolling", rolling_series)]:
+        errors = test - forecast
+        rmse = (errors**2).mean() ** 0.5
+        print(f"{name}: RMSE={rmse:.1f}, MAE={errors.abs().mean():.1f}")
 
 
 if __name__ == "__main__":
