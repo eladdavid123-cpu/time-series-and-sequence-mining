@@ -14,8 +14,7 @@ import matplotlib.pyplot as plt
 import scipy.sparse as sp
 
 from pyts.classification import SAXVSM
-from sklearn.metrics.pairwise import cosine_similarity
-from tslearn.shapelets import ShapeletModel, grabocka_params_to_shapelet_size_dict
+from tslearn.shapelets import LearningShapelets, grabocka_params_to_shapelet_size_dict
 from tslearn.preprocessing import TimeSeriesScalerMeanVariance
 
 # Compatibility patch for older pyts versions with newer SciPy sparse matrices
@@ -234,12 +233,12 @@ def run_saxvsm_experiments(x_train, y_train, x_test, y_test):
 def plot_top_tfidf_by_class(saxvsm_model: SAXVSM, top_k: int = 10) -> None:
     """Plot TF-IDF weights across classes for the top_k highest-weight words."""
     tfidf = saxvsm_model.tfidf_  # shape: (n_classes, n_vocab)
-    vocab = np.array(saxvsm_model.vocabulary_)
+    vocab = saxvsm_model.vocabulary_  # {column index: SAX word}
     classes = saxvsm_model.classes_
 
     max_scores = np.max(tfidf, axis=0)
     top_idx = np.argsort(max_scores)[::-1][:top_k]
-    selected_words = vocab[top_idx]
+    selected_words = [vocab[idx] for idx in top_idx]
 
     x_pos = np.arange(len(selected_words))
     bar_width = 0.8 / len(classes)
@@ -265,56 +264,9 @@ def plot_test_cosine_similarity(
     sample_x = x_test[:n_samples]
     sample_y = y_test[:n_samples]
 
-    # Build term-frequency representation for each test time series using SAX words
-    word_size = saxvsm_model.word_size
-    window_size = saxvsm_model.window_size
-    n_bins = saxvsm_model.n_bins
-    strategy = saxvsm_model.strategy
-
-    # Use pyts SAX transformation to extract word histograms per test series
-    from pyts.approximation import SymbolicAggregateApproximation
-
-    sax = SymbolicAggregateApproximation(
-        n_bins=n_bins, strategy=strategy, alphabet=None
-    )
-    vocab_to_idx = {word: idx for idx, word in enumerate(saxvsm_model.vocabulary_)}
-    tf_test = np.zeros((len(sample_x), len(vocab_to_idx)), dtype=float)
-
-    n_timestamps = sample_x.shape[1]
-    n_windows = max(1, n_timestamps - window_size + 1)
-
-    for r_idx, series in enumerate(sample_x):
-        windows = np.array(
-            [series[w : w + window_size] for w in range(n_windows)]
-        )
-        # Re-fit per-window or apply SAX word encoding
-        sax_win = SymbolicAggregateApproximation(n_bins=n_bins, strategy=strategy)
-        # Note: For consistent word length, map PAA segments directly to letters
-        from pyts.approximation import PiecewiseAggregateApproximation
-
-        paa = PiecewiseAggregateApproximation(window_size=None, output_size=word_size)
-        paa_series = paa.transform(windows)
-        # Standardize each window before binning if strategy == 'normal'
-        if strategy == "normal":
-            mean = paa_series.mean(axis=1, keepdims=True)
-            std = paa_series.std(axis=1, keepdims=True)
-            std = np.where(std == 0, 1.0, std)
-            norm_paa = (paa_series - mean) / std
-            from scipy.stats import norm
-
-            edges = norm.ppf(np.linspace(0, 1, n_bins + 1)[1:-1])
-            bins = np.digitize(norm_paa, edges)
-        else:
-            q_edges = np.quantile(paa_series, np.linspace(0, 1, n_bins + 1)[1:-1])
-            bins = np.digitize(paa_series, q_edges)
-
-        alphabet = [chr(ord("a") + b) for b in range(n_bins)]
-        for row_bins in bins:
-            word = "".join(alphabet[min(b, n_bins - 1)] for b in row_bins)
-            if word in vocab_to_idx:
-                tf_test[r_idx, vocab_to_idx[word]] += 1.0
-
-    sim_matrix = cosine_similarity(tf_test, saxvsm_model.tfidf_)  # (n_samples, n_classes)
+    # The model's decision function is the cosine similarity between the word counts
+    # of each series and the TF-IDF vector of each class: (n_samples, n_classes).
+    sim_matrix = saxvsm_model.decision_function(sample_x)
     x_pos = np.arange(n_samples)
     width = 0.35
 
@@ -365,7 +317,7 @@ def run_shapelet_experiments(x_train, y_train, x_test, y_test):
         for n_shp in shapelet_counts:
             for shp_len in shapelet_lengths:
                 shapelet_sizes = {shp_len: n_shp}
-                model = ShapeletModel(
+                model = LearningShapelets(
                     n_shapelets_per_size=shapelet_sizes,
                     max_iter=50,
                     batch_size=32,
@@ -400,7 +352,7 @@ def run_shapelet_experiments(x_train, y_train, x_test, y_test):
     print("Best Shapelet config:", best_cfg.to_dict())
 
     tr_best_x, te_best_x = norm_variants[str(best_cfg["normalization"])]
-    best_model = ShapeletModel(
+    best_model = LearningShapelets(
         n_shapelets_per_size={
             int(best_cfg["shapelet_length"]): int(best_cfg["n_shapelets"])
         },
@@ -417,8 +369,8 @@ def run_shapelet_experiments(x_train, y_train, x_test, y_test):
     return shp_df, best_model
 
 
-def plot_learned_shapelets(model: ShapeletModel) -> None:
-    """Plot all learned shapelets from a fitted ShapeletModel."""
+def plot_learned_shapelets(model: LearningShapelets) -> None:
+    """Plot all learned shapelets from a fitted LearningShapelets."""
     shapelets = model.shapelets_
     plt.figure(figsize=(8, 4.5))
     for idx, shp in enumerate(shapelets):
@@ -432,7 +384,7 @@ def plot_learned_shapelets(model: ShapeletModel) -> None:
 
 
 def plot_shapelet_alignment(
-    model: ShapeletModel, x_test_3d: np.ndarray, y_test: np.ndarray, test_idx: int = 0
+    model: LearningShapelets, x_test_3d: np.ndarray, y_test: np.ndarray, test_idx: int = 0
 ) -> None:
     """Plot a single test time series aligned at its best-matching shapelet position."""
     series = x_test_3d[test_idx, :, 0]
